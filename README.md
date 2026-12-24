@@ -39,7 +39,8 @@ Scoop adds on demand), so you do not need to install Java yourself.
 
 `.github/workflows/excavator.yml` runs [Scoop's excavator](https://github.com/ScoopInstaller/GithubActions)
 on a schedule to auto-bump versions and hashes (one commit per package).
-`.github/workflows/ci.yml` validates manifests on pull requests.
+`.github/workflows/ci.yml` lints manifests on pull requests and on pushes to `main`; it fails if a
+manifest has `checkver` but no `autoupdate` and is not listed there as bumped by hand.
 `.github/workflows/build-fatjars.yml` rebuilds the `b2program` and `tlc4b` fat JARs from
 upstream source and publishes them as release assets that those two manifests point at
 (upstream publishes no usable runnable JAR).

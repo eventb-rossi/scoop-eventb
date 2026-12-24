@@ -6,13 +6,43 @@ on:
     branches: [main]
     paths:
       - 'bucket/**'
+      - '.github/workflows/ci.yml'
 
 permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check against the Scoop schema
+        run: >-
+          pipx run check-jsonschema
+          --schemafile https://raw.githubusercontent.com/ScoopInstaller/Scoop/master/schema.json
+          bucket/*.json
+      # Without an autoupdate block Excavator only logs a new version and stays
+      # green, so the manifest goes stale unnoticed. MANUAL lists the manifests
+      # that are bumped by hand on purpose; keep it sorted.
+      - name: Check that new versions are picked up
+        if: ${{ !cancelled() }}
+        env:
+          MANUAL: |
+            eventb-to-txt
+            tlc4b
+        run: |
+          jq -r 'select(.checkver and (.autoupdate | not))
+                 | input_filename | ltrimstr("bucket/") | rtrimstr(".json")' bucket/*.json > found.txt
+          if ! diff <(printf '%s' "$MANUAL") found.txt; then
+            echo "::error::Manifests with checkver but no autoupdate differ from MANUAL in ci.yml ('>' lacks autoupdate, '<' is listed needlessly)."
+            exit 1
+          fi
+
+  # The Scoop action validates pull requests only; on push it does nothing.
   test:
     name: Validate manifests
+    if: github.event_name == 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
